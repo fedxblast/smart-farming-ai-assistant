@@ -1,0 +1,2 @@
+# Optional pest module. Install after the core requirements and PyTorch.
+ultralytics==8.3.160

@@ -1,0 +1,9 @@
+{
+  "Magnesium Deficiency": "magnesium_deficiency_like",
+  "Healthy": "healthy",
+  "Bacterial Spot": "other_stress",
+  "Yellow Leaf Curl Virus": "other_stress",
+  "Early Blight": "other_stress",
+  "Late Blight": "other_stress",
+  "Leaf Miner Flies": "other_stress"
+}

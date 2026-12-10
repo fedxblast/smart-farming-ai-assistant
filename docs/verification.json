@@ -1,0 +1,19 @@
+{
+  "core_integration_tests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "streamlit_empty_report": "passed",
+  "streamlit_real_weather_report": "passed",
+  "yolo_train_reload_infer": "passed on synthetic fixtures; not pest quality validation",
+  "image_pretrained_architecture_forward": "EfficientNet-B0 and MobileNetV3 passed with randomly initialized architecture weights",
+  "real_weather_records": 2922,
+  "source_access": {
+    "purpose": "Network/source access check; full training download deferred to local NVIDIA workflow",
+    "completed_image_downloads": 608,
+    "complete_dataset": false,
+    "stopped_optional_download": true
+  },
+  "full_five_module_training_complete": false,
+  "stale_weather_excluded_from_current_decisions": "passed"
+}

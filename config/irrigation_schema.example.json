@@ -1,0 +1,11 @@
+{
+  "source": "https://data.mendeley.com/datasets/fpdwmm7nrb/1",
+  "soil_unit": "REPLACE_WITH_DOCUMENTED_SENSOR_UNIT",
+  "columns": {
+    "soil_moisture": "REPLACE_WITH_ACTUAL_SOIL_COLUMN",
+    "temperature_c": "REPLACE_WITH_ACTUAL_TEMPERATURE_COLUMN",
+    "humidity_pct": "REPLACE_WITH_ACTUAL_HUMIDITY_COLUMN",
+    "motor_on": "REPLACE_WITH_ACTUAL_MOTOR_COLUMN"
+  },
+  "target_map": {"0": 0, "1": 1}
+}

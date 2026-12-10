@@ -1,0 +1,20 @@
+{
+  "temperature_2m_max": {
+    "model": "persistence",
+    "test_mae": 1.325754060324826,
+    "test_rmse": 1.9237434504395456,
+    "persistence_test_mae": 1.325754060324826
+  },
+  "precipitation_sum": {
+    "model": "persistence",
+    "test_mae": 2.580742459396752,
+    "test_rmse": 7.082410157756427,
+    "persistence_test_mae": 2.580742459396752
+  },
+  "wind_speed_10m_max": {
+    "model": "random_forest",
+    "test_mae": 2.8839568885418907,
+    "test_rmse": 3.7109127497101317,
+    "persistence_test_mae": 3.2118329466357314
+  }
+}

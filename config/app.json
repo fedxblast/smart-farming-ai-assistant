@@ -1,0 +1,22 @@
+{
+  "crop": "tomato",
+  "iteration": 9,
+  "models": {
+    "disease_baseline": "artifacts/disease_baseline",
+    "disease": "artifacts/disease_efficientnet",
+    "disease_ensemble": "artifacts/disease_ensemble.json",
+    "nutrient": "artifacts/nutrient",
+    "pest": "artifacts/pest",
+    "irrigation": "artifacts/irrigation",
+    "weather": "artifacts/weather"
+  },
+  "policy": {
+    "version": "tomato-screening-v1",
+    "heat_c": 35.0,
+    "heavy_rain_mm": 25.0,
+    "strong_wind_kmh": 40.0,
+    "rain_irrigation_review_mm": 5.0,
+    "threshold_note": "Demonstration thresholds; validate for site, crop stage and soil."
+  },
+  "database": "artifacts/reports.db"
+}

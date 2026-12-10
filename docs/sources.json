@@ -1,0 +1,14 @@
+[
+ {"id":"S1","title":"User proposal: AI-Powered Smart Farming Assistant, SIH26180","url":"Provided presentation","use":"Five-module scope, Python/Streamlit/SQLite stack, small reliable crop scope."},
+ {"id":"S2","title":"PlantVillage original repository and author dataset card","url":"https://github.com/spMohanty/PlantVillage-Dataset","use":"Tomato leaf health labels and leaf-level grouping. Preserve dataset attribution and license."},
+ {"id":"S3","title":"PlantDoc original repository","url":"https://github.com/pratikkayal/PlantDoc-Dataset","use":"External field-domain classification evaluation; explicitly map overlapping tomato labels."},
+ {"id":"S4","title":"Tomato Leaf Disease Classification Dataset, version 1","url":"https://data.mendeley.com/datasets/jttrv2w27r/1","use":"Magnesium symptoms, healthy and other-stress screening; CC BY 4.0."},
+ {"id":"S5","title":"IP102 original repository","url":"https://github.com/xpwu95/IP102","use":"Pest detection annotations and benchmark; confirm terms and available splits before use."},
+ {"id":"S6","title":"Soil Moisture, Air temperature, humidity, and Motor on/off Monitoring data","url":"https://data.mendeley.com/datasets/fpdwmm7nrb/1","use":"Irrigation controller baseline; CC BY NC 3.0 according to the dataset page."},
+ {"id":"S7","title":"Open-Meteo Historical Weather API","url":"https://open-meteo.com/en/docs/historical-weather-api","use":"Daily weather history, units and provenance; preserve attribution."},
+ {"id":"S8","title":"Torchvision EfficientNet-B0 documentation","url":"https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.efficientnet_b0.html","use":"Pretrained model API and ImageNet normalization."},
+ {"id":"S9","title":"Ultralytics YOLO11 documentation","url":"https://docs.ultralytics.com/models/yolo11/","use":"Detection train/validation API; model and library license terms."},
+ {"id":"S10","title":"Scikit-learn probability calibration","url":"https://scikit-learn.org/stable/modules/calibration.html","use":"Reliability and calibration concepts."},
+ {"id":"S11","title":"Streamlit API reference","url":"https://docs.streamlit.io/develop/api-reference","use":"Local dashboard components and testing."},
+ {"id":"S12","title":"PyTorch local installation selector","url":"https://pytorch.org/get-started/locally/","use":"Select a matched torch/torchvision CUDA build for the user's NVIDIA driver."}
+]

@@ -1,0 +1,13 @@
+{
+  "numpy": "2.2.6",
+  "pandas": "2.2.3",
+  "scipy": "1.15.2",
+  "scikit-learn": "1.6.1",
+  "torch": "2.6.0+cpu",
+  "torchvision": "0.21.0+cpu",
+  "streamlit": "1.45.1",
+  "ultralytics": "8.3.160",
+  "xgboost": "2.1.4",
+  "Pillow": "11.3.0",
+  "matplotlib": "3.10.1"
+}

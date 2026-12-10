@@ -1,0 +1,64 @@
+{
+  "n": 432,
+  "accuracy": 0.8981481481481481,
+  "macro_f1": 0.8928647635833968,
+  "log_loss": 0.2654011889291139,
+  "labels": [
+    "healthy",
+    "magnesium_deficiency_like",
+    "other_stress"
+  ],
+  "confusion_matrix": [
+    [
+      56,
+      0,
+      1
+    ],
+    [
+      1,
+      98,
+      13
+    ],
+    [
+      9,
+      20,
+      234
+    ]
+  ],
+  "classification_report": {
+    "healthy": {
+      "precision": 0.8484848484848485,
+      "recall": 0.9824561403508771,
+      "f1-score": 0.9105691056910569,
+      "support": 57.0
+    },
+    "magnesium_deficiency_like": {
+      "precision": 0.8305084745762712,
+      "recall": 0.875,
+      "f1-score": 0.8521739130434782,
+      "support": 112.0
+    },
+    "other_stress": {
+      "precision": 0.9435483870967742,
+      "recall": 0.8897338403041825,
+      "f1-score": 0.9158512720156555,
+      "support": 263.0
+    },
+    "accuracy": 0.8981481481481481,
+    "macro avg": {
+      "precision": 0.8741805700526314,
+      "recall": 0.9157299935516865,
+      "f1-score": 0.8928647635833968,
+      "support": 432.0
+    },
+    "weighted avg": {
+      "precision": 0.9016986373209036,
+      "recall": 0.8981481481481481,
+      "f1-score": 0.8986453745957805,
+      "support": 432.0
+    }
+  },
+  "roc_auc": 0.9768582521239129,
+  "ece_10bins": 0.020525307536331243,
+  "split": "test"
+}

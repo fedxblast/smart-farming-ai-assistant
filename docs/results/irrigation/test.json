@@ -1,0 +1,51 @@
+{
+  "n": 450,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "log_loss": 0.012611116423763459,
+  "labels": [
+    "pump_off",
+    "pump_on"
+  ],
+  "confusion_matrix": [
+    [
+      215,
+      0
+    ],
+    [
+      0,
+      235
+    ]
+  ],
+  "classification_report": {
+    "pump_off": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 215.0
+    },
+    "pump_on": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 235.0
+    },
+    "accuracy": 1.0,
+    "macro avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 450.0
+    },
+    "weighted avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 450.0
+    }
+  },
+  "roc_auc": 1.0,
+  "ece_10bins": 0.011995934720060917,
+  "positive_f1_at_selected_threshold": 1.0,
+  "split": "test"
+}

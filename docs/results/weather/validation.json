@@ -1,0 +1,17 @@
+{
+  "temperature_2m_max": {
+    "validation_rf_mae": 1.3023146107138444,
+    "validation_persistence_mae": 1.2818604651162788,
+    "selected": "persistence"
+  },
+  "precipitation_sum": {
+    "validation_rf_mae": 2.715269861987987,
+    "validation_persistence_mae": 2.2951162790697675,
+    "selected": "persistence"
+  },
+  "wind_speed_10m_max": {
+    "validation_rf_mae": 2.8808795780100067,
+    "validation_persistence_mae": 3.2767441860465114,
+    "selected": "random_forest"
+  }
+}

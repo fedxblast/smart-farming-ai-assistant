@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#193b33}nav,.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{margin:0 0 12px}.bar{padding:10px;background:#edf2eb;border-bottom:1px solid #cbdad2}button,select{background:white;border:1px solid #bccec5;color:#153e31;padding:8px 10px;font:inherit;border-radius:7px;cursor:pointer}button:hover,select:hover{background:#d6e9df}#apply{background:#155343;color:white}main{display:grid;grid-template-columns:minmax(300px,38%) 1fr;gap:12px}section{display:flex;flex-direction:column;min-width:0;border-radius:12px;border:1px solid #cbdad2;overflow:hidden;height:660px}textarea{padding:15px;border:none;resize:none;flex:1;background:#132d28;color:#e1f5df;font:14px/1.6 monospace;tab-size:2;width:100%;min-height:0}iframe{display:block;width:100%;margin:auto;flex:1;min-height:0;border:0;background:white}#preview{background:#e1e9e4}small{display:block;padding:10px;line-height:1.4}#status{margin-left:auto;color:#346956}b{margin-right:auto}input{width:32px;height:30px;cursor:pointer;border:none;padding:0}#order{max-width:150px}
+@media(max-width:720px){main{grid-template-columns:1fr}section{height:425px}#preview{height:600px}}
+</style>
+<nav><button id="apply">Apply to reports</button><button id="download">Save CSS</button><button id="load">Load CSS</button><input hidden id="file" type="file" accept=".css"><button id="undo">Undo</button><button id="reset">Reset</button><span id="status" role="status">Live preview</span></nav>
+<main><section><div class="bar"><b>Report CSS</b><input aria-label="Accent colour" title="Accent colour" id="accent" type="color" value="#155343"><select id="columns" aria-label="Card layout"><option value="">Columns</option><option value="1">One</option><option value="2">Two</option><option value="3">Three</option></select></div>
+<textarea aria-label="Report CSS" id="code" spellcheck="false" autocapitalize="off"></textarea>
+<small>Type to preview. Choose a card and move it with the arrows. Apply keeps the design for this session. Save CSS to keep a copy.</small></section>
+<section id="preview"><div class="bar"><b>Preview</b><select id="order" aria-label="Card to move"></select><button id="up" aria-label="Move earlier">↑</button><button id="down" aria-label="Move later">↓</button><button id="size">Mobile</button></div>
+<iframe title="Report preview" sandbox="allow-same-origin"></iframe></section></main>
+<script>
+const $=id=>document.getElementById(id),code=$('code'),frame=document.querySelector('iframe'),send=(type,p={})=>parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...p},'*');
+let args,history=[],timer,original,previous,order=[];
+const names=['Disease','Deficiency','Pests','Irrigation','Weather'];
+function height(){send('setFrameHeight',{height:document.querySelector('main').getBoundingClientRect().bottom+6})}
+new ResizeObserver(height).observe(document.querySelector('main'));
+function status(s){$('status').textContent=s}
+function update(){
+ const doc=frame.contentDocument;if(doc?.getElementById('live'))doc.getElementById('live').textContent=code.value;
+ status(code.value.split('{').length!==code.value.split('}').length?'Check your braces':'Preview updated')
+}
+function change(v){history.push(code.value);code.value=v;update()}
+function add(css){change(code.value.trimEnd()+'\n\n'+css+'\n');code.scrollTop=code.scrollHeight}
+function fillOrder(){
+ let id=$('order').value||'1';
+ const nodes=frame.contentDocument?.querySelectorAll('.checks section');if(!nodes?.length)return;
+ order=Array.from(nodes,(n,i)=>({id:i+1,pos:parseInt(frame.contentWindow.getComputedStyle(n).order)||0})).sort((a,b)=>a.pos-b.pos).map(x=>x.id);
+ $('order').replaceChildren(...order.map(i=>new Option(names[i-1],i)));$('order').value=id
+}
+function move(by){
+ fillOrder();let i=order.indexOf(+$('order').value),j=i+by;if(j<0||j>=order.length)return;
+ [order[i],order[j]]=[order[j],order[i]];
+ let rules=order.map((id,p)=>'.farm .checks section:nth-child('+id+') { order: '+p+'; grid-column: auto; }').join('\n');
+ add(rules);fillOrder();frame.contentDocument.querySelector('.checks').scrollIntoView({block:'start'})
+}
+$('up').onclick=()=>move(-1);$('down').onclick=()=>move(1);
+code.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{update();fillOrder()},90)};
+code.onfocus=()=>previous=code.value;code.onblur=()=>{if(previous!==code.value)history.push(previous)};
+$('undo').onclick=()=>{if(history.length){code.value=history.pop();update();fillOrder()}};
+$('reset').onclick=()=>{change(original);fillOrder()};
+$('accent').onchange=e=>add('.farm { --ink: '+e.target.value+' !important; }');
+$('columns').onchange=e=>{if(e.target.value){add('.farm .checks { grid-template-columns: repeat('+e.target.value+', minmax(0, 1fr)); }');e.target.value='';frame.contentDocument.querySelector('.checks').scrollIntoView()}};
+$('size').onclick=()=>{let mobile=$('size').textContent==='Mobile';frame.style.maxWidth=mobile?'375px':'100%';$('size').textContent=mobile?'Full width':'Mobile'};
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code.value],{type:'text/css'}));a.download='report.css';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<100000){change(await f.text());fillOrder()}else status('Use a CSS file below 100 KB');e.target.value=''};
+$('apply').onclick=()=>{if(code.value.includes('<')||code.value.length>100000){status('Remove HTML or shorten CSS');return}send('setComponentValue',{value:code.value,dataType:'json'});status('Applied to this session')};
+window.addEventListener('message',e=>{
+ if(e.source!==parent||e.data.type!=='streamlit:render')return;
+ let a=e.data.args;
+ if(!args){original=a.base;code.value=a.current}
+ if(!args||args.report!==a.report){
+ frame.onload=()=>{update();fillOrder();height()};
+ frame.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'"><style id="live"></style>'+a.report;
+ }
+ args=a;height()
+});
+send('componentReady',{apiVersion:1});height()
+</script></html>

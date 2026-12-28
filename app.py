@@ -9,6 +9,7 @@ os.environ["OMP_NUM_THREADS"] = "2"
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image, ImageDraw, ImageOps
 
 from farm.common import ROOT, ensure_models
@@ -30,11 +31,13 @@ stamp = tuple(
 assistant, lock = assistant_for(
     stamp + ((ROOT / "config/app.json").stat().st_mtime_ns,)
 )
-css = (ROOT / "report.css").read_text()
+base_css = (ROOT / "report.css").read_text()
+css = st.session_state.get("design_css", base_css)
+editor = components.declare_component("farm_editor", path=str(ROOT / "editor"))
 saved = st.session_state.setdefault("saved", [])
 st.sidebar.title("Farm reports")
 view = st.sidebar.radio(
-    "Workspace", ["Report studio", "New assessment", "Saved reports"]
+    "Workspace", ["Report studio", "New assessment", "Saved reports", "CSS editor"]
 )
 st.sidebar.divider()
 st.sidebar.subheader("Report design")
@@ -47,7 +50,7 @@ first = (
 detail = st.sidebar.toggle("Explain each finding", True)
 scores = st.sidebar.toggle("Show confidence bars", True)
 st.sidebar.caption(
-    "These controls change presentation only. Warnings always stay visible."
+    "Design settings apply to this session. Keep warnings visible when editing CSS."
 )
 with st.sidebar.expander("Model availability"):
     for k, v in assistant.readiness().items():
@@ -61,7 +64,18 @@ def attribution(image):
 
 
 report = None
-if view == "Report studio":
+if view == "CSS editor":
+    st.title("CSS editor")
+    st.caption(
+        "Edit the report on the left. Apply your layout to previews and printable reports for this session."
+    )
+    demo = sample(assistant.config["policy"])
+    html = render(demo, title, theme, detail, scores, first)
+    result = editor(base=base_css, current=css, report=html, key="report_design")
+    if isinstance(result, str) and "<" not in result and len(result) <= 100000:
+        st.session_state["design_css"] = result
+    st.stop()
+elif view == "Report studio":
     st.title("Report studio")
     st.caption(
         "Explore a simulated assessment. Change the inputs below or edit the design in the sidebar."
@@ -255,7 +269,7 @@ if report:
     display.update(title=title, notes=notes)
     body = render(display, title, theme, detail, scores, first, notes)
     page = (
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Farm report</title><style>body{max-width:950px;margin:20px auto;padding:0 10px}'
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'"><title>Farm report</title><style>body{max-width:950px;margin:20px auto;padding:0 10px}'
         + css
         + "</style><body>"
         + body
@@ -280,7 +294,10 @@ if report:
     st.caption(
         "Open the downloaded HTML in your browser and choose Print → Save as PDF."
     )
-    st.html("<style>" + css + "</style>" + body)
+    if css == base_css:
+        st.html("<style>" + css + "</style>" + body)
+    else:
+        components.html(page, height=980, scrolling=True)
     if view == "New assessment":
         leaf, pest = st.session_state["images"]
         for k, r in report["modules"].items():

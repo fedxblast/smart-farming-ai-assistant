@@ -1,112 +1,313 @@
-"""Launch: python -m streamlit run app.py"""
+"""Run with python -m streamlit run app.py"""
+
 import json
 import tempfile
+import threading
+import os
+
+os.environ["OMP_NUM_THREADS"] = "2"
 from pathlib import Path
-import pandas as pd
-from PIL import Image,ImageDraw,ImageOps
+
 import streamlit as st
-from farm.common import ROOT,resolve
-from farm.engine import FarmAssistant,save_report,report_history
+from PIL import Image, ImageDraw, ImageOps
 
-st.set_page_config(page_title='Tomato | Smart Farming Assistant',page_icon='🌱',layout='wide')
-st.title('Tomato · Smart Farming Assistant')
-st.caption('Crop-health screening, sensor decisions and weather evidence in one report.')
+from farm.common import ROOT, ensure_models
+from farm.engine import FarmAssistant
+from farm.report import NAMES, PALETTE, render, sample
 
-iteration=st.sidebar.selectbox('Project iteration',list(range(10)),index=9)
-st.sidebar.caption('Choose an iteration to see which modules it introduces.')
+st.set_page_config(page_title="Tomato · Farm reports", page_icon="🌱", layout="wide")
+
 
 @st.cache_resource
-def assistant_for(number,stamp):return FarmAssistant(iteration=number)
+def assistant_for(stamp):
+    ensure_models()
+    return FarmAssistant(), threading.RLock()
 
-# Refresh model loaders when a newly trained artifact is written.
-stamp=tuple((str(p),p.stat().st_mtime_ns) for p in (ROOT/'artifacts').rglob('metadata.json')) if (ROOT/'artifacts').exists() else ()
-ensemble=ROOT/'artifacts/disease_ensemble.json'
-if ensemble.exists():stamp=stamp+((str(ensemble),ensemble.stat().st_mtime_ns),)
-assistant=assistant_for(iteration,stamp)
-st.sidebar.subheader('Model files')
-for name,status in assistant.readiness().items():st.sidebar.write(f'{name.title()}: {status}')
-st.sidebar.caption('Present means files were found. Loading and inference are checked when you run a report.')
 
-tab1,tab2,tab3=st.tabs(['Farm assessment','Report history','Iteration guide'])
-with tab1:
-    left,right=st.columns(2)
+stamp = tuple(
+    (str(p), p.stat().st_mtime_ns) for p in (ROOT / "artifacts").rglob("metadata.json")
+)
+assistant, lock = assistant_for(
+    stamp + ((ROOT / "config/app.json").stat().st_mtime_ns,)
+)
+css = (ROOT / "report.css").read_text()
+saved = st.session_state.setdefault("saved", [])
+st.sidebar.title("Farm reports")
+view = st.sidebar.radio(
+    "Workspace", ["Report studio", "New assessment", "Saved reports"]
+)
+st.sidebar.divider()
+st.sidebar.subheader("Report design")
+title = st.sidebar.text_input("Report title", "Tomato field report", max_chars=80)
+theme = st.sidebar.selectbox("Colour", list(PALETTE))
+first = (
+    st.sidebar.radio("Show first", ["Next steps", "Findings"], horizontal=True)
+    == "Next steps"
+)
+detail = st.sidebar.toggle("Explain each finding", True)
+scores = st.sidebar.toggle("Show confidence bars", True)
+st.sidebar.caption(
+    "These controls change presentation only. Warnings always stay visible."
+)
+with st.sidebar.expander("Model availability"):
+    for k, v in assistant.readiness().items():
+        st.write(NAMES[k] + " · " + v)
+    st.caption("File check only. Inference requires the model dependencies.")
+
+
+def attribution(image):
+    with lock:
+        return assistant.load("disease").gradcam(image)
+
+
+report = None
+if view == "Report studio":
+    st.title("Report studio")
+    st.caption(
+        "Explore a simulated assessment. Change the inputs below or edit the design in the sidebar."
+    )
+    a, b, c, d = st.columns(4)
+    rain = a.slider("Rainfall (mm)", 0, 50, 12)
+    heat = b.slider("High (°C)", 15, 46, 31)
+    pump = c.toggle("Pump signal on", True)
+    leaf_present = d.toggle("Leaf photo supplied", True)
+    report = sample(assistant.config["policy"], rain, heat, pump, leaf_present)
+elif view == "New assessment":
+    st.title("New assessment")
+    st.caption(
+        "Add any available evidence. A leaf photo supports both disease and nutrient screening."
+    )
+    if st.button("Test all five models"):
+        from farm.common import read_json
+
+        photo = Image.new("RGB", (320, 320), "green")
+        with (
+            st.spinner(
+                "Running five checks on synthetic inputs and historical weather…"
+            ),
+            lock,
+        ):
+            test = assistant.assess(
+                leaf=photo,
+                pest=photo,
+                sensors=dict(soil_moisture=545, temperature_c=27, humidity_pct=65),
+                soil_unit=read_json(assistant.artifact("irrigation") / "metadata.json")[
+                    "soil_unit"
+                ],
+                weather_history=ROOT / "data/examples/patiala_history.csv",
+            )
+        test["sample"] = True
+        st.session_state["report"] = test
+        st.session_state["images"] = (None, None)
+    st.caption(
+        "The test uses a plain green image, simulated sensor values and historical Patiala weather. Use your own inputs below for an assessment."
+    )
+    left, right = st.columns(2)
     with left:
-        leaf_file=st.file_uploader('Tomato leaf photograph',type=['png','jpg','jpeg'])
-        pest_file=st.file_uploader('Pest close-up (optional)',type=['png','jpg','jpeg'])
-        leaf=None;pest=None
-        for file,label in [(leaf_file,'leaf'),(pest_file,'pest')]:
+        leaf_file = st.file_uploader(
+            "Tomato leaf photograph", type=["png", "jpg", "jpeg"]
+        )
+        pest_file = st.file_uploader(
+            "Pest close-up (optional)", type=["png", "jpg", "jpeg"]
+        )
+        leaf = None
+        pest = None
+        for file, label in [(leaf_file, "leaf"), (pest_file, "pest")]:
             if file:
                 try:
-                    im=ImageOps.exif_transpose(Image.open(file)).convert('RGB');im.load()
-                    if label=='leaf':leaf=im
-                    else:pest=im
-                    st.image(im,caption=label.title(),width=320)
-                except Exception:st.error(f'Could not decode the {label} photograph.')
+                    im = Image.open(file)
+                    if im.width * im.height > 20000000:
+                        raise ValueError("Photo too large")
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    im.load()
+                    if label == "leaf":
+                        leaf = im
+                    else:
+                        pest = im
+                    st.image(im, caption=label.title(), width=320)
+                except Exception:
+                    st.error(f"Could not decode the {label} photograph.")
     with right:
-        use_sensors=st.checkbox('Include soil and air sensor readings')
-        soil=st.number_input('Soil sensor reading',value=0.0,disabled=not use_sensors)
-        unit=st.text_input('Soil sensor unit / calibration ID',placeholder='Exact unit saved with the trained irrigation model',disabled=not use_sensors)
-        temp=st.number_input('Air temperature (°C)',value=25.0,disabled=not use_sensors)
-        humidity=st.number_input('Relative humidity (%)',min_value=0.0,max_value=100.0,value=60.0,disabled=not use_sensors)
-        weather_file=st.file_uploader('Daily weather CSV (at least seven completed days)',type=['csv'])
-        weather_confirm=st.checkbox('This history is for the weather model’s training location',disabled=weather_file is None)
-        st.caption('Weather columns: time, temperature_2m_max (°C), precipitation_sum (mm), wind_speed_10m_max (km/h). The predicted date follows the last CSV row.')
-        use_example=st.checkbox('Use included Patiala weather example',value=False,disabled=weather_file is not None)
-    if st.button('Create farm report',type='primary'):
-        sensors={'soil_moisture':soil,'temperature_c':temp,'humidity_pct':humidity} if use_sensors else None
-        history=None
+        use_sensors = st.checkbox("Include soil and air sensor readings")
+        soil = st.number_input(
+            "Soil sensor reading", value=0.0, disabled=not use_sensors
+        )
+        unit = st.text_input(
+            "Soil sensor unit / calibration ID",
+            placeholder="Exact unit saved with the trained irrigation model",
+            disabled=not use_sensors,
+        )
+        temp = st.number_input(
+            "Air temperature (°C)", value=25.0, disabled=not use_sensors
+        )
+        humidity = st.number_input(
+            "Relative humidity (%)",
+            min_value=0.0,
+            max_value=100.0,
+            value=60.0,
+            disabled=not use_sensors,
+        )
+        weather_file = st.file_uploader(
+            "Daily weather CSV (at least seven completed days)", type=["csv"]
+        )
+        weather_confirm = st.checkbox(
+            "This weather history is for Patiala", disabled=weather_file is None
+        )
+        st.caption(
+            "Weather columns: time, temperature_2m_max (°C), precipitation_sum (mm), wind_speed_10m_max (km/h). The predicted date follows the last CSV row."
+        )
+        use_example = st.checkbox(
+            "Use included Patiala weather example",
+            value=False,
+            disabled=weather_file is not None,
+        )
+    if st.button("Create farm report", type="primary"):
+        st.session_state.pop("report", None)
+        if (
+            leaf is None
+            and pest is None
+            and not (use_sensors or weather_file or use_example)
+        ):
+            st.warning("Add a photo, sensor readings or weather data to begin.")
+            st.stop()
+        sensors = (
+            {"soil_moisture": soil, "temperature_c": temp, "humidity_pct": humidity}
+            if use_sensors
+            else None
+        )
+        history = None
         try:
-            with tempfile.TemporaryDirectory() as tmp:
+            with lock, tempfile.TemporaryDirectory() as tmp:
                 if weather_file:
-                    if not weather_confirm:st.error('Confirm the weather history location before using this model.');st.stop()
-                    history=Path(tmp)/'history.csv';history.write_bytes(weather_file.getvalue())
+                    if not weather_confirm:
+                        st.error(
+                            "Confirm the weather history location before using this model."
+                        )
+                        st.stop()
+                    history = Path(tmp) / "history.csv"
+                    history.write_bytes(weather_file.getvalue())
                 elif use_example:
-                    example=ROOT/'data/examples/patiala_history.csv'
-                    if not example.exists():st.error('The example weather history is unavailable.');st.stop()
-                    history=example
-                report=assistant.assess(leaf=leaf,pest=pest,sensors=sensors,soil_unit=unit,weather_history=history)
-            st.session_state['report']=report
-        except Exception as e:st.error(str(e))
-    report=st.session_state.get('report')
-    if report:
-        summary=report['summary'];st.subheader('Farm report')
-        st.caption(f"Created {report['created_at']} · iteration {report['iteration']}")
-        c1,c2=st.columns(2);c1.metric('Screening priority',summary['risk'].upper());c2.metric('Modules assessed',f"{summary['coverage']['assessed']} / 5")
-        st.caption(summary['risk_meaning'])
-        for flag in summary['flags']:st.warning(flag)
-        for evidence in summary['evidence']:st.write('• '+evidence)
-        for name,result in report['modules'].items():
-            with st.expander(name.title()+' · '+result['status'],expanded=result['status']=='ok'):
-                if 'label' in result:
-                    st.write(result['label']);st.write(f"Model probability: {result['confidence']:.1%}")
-                    st.bar_chart(pd.Series(result['probabilities']).sort_values(ascending=False).head(5))
-                if 'pump_on_probability' in result:st.write(f"Source-policy pump ON probability: {result['pump_on_probability']:.1%}")
-                if 'values' in result:st.write('Forecast date: '+result['target_date']);st.json(result['values'])
-                if 'detections' in result:
-                    st.dataframe(result['detections'],use_container_width=True)
-                    if pest is not None and result['detections']:
-                        annotated=pest.copy();draw=ImageDraw.Draw(annotated)
-                        for box in result['detections']:
-                            draw.rectangle(box['xyxy'],outline='red',width=3);draw.text(tuple(box['xyxy'][:2]),box['label'],fill='red')
-                        st.image(annotated,caption='Candidate pest locations')
-                if result.get('reason'):st.write(result['reason'])
-                if result.get('note'):st.caption(result['note'])
-        st.subheader('Next actions')
-        for action in summary['actions']:st.write('• '+action)
-        st.download_button('Download report JSON',json.dumps(report,indent=2),file_name='farm_report.json',mime='application/json')
-        if st.button('Save report to history'):
-            key=save_report(report,assistant.config['database']);st.success(f'Saved report {key}.')
-        if leaf is not None and report['modules'].get('disease',{}).get('status') in {'ok','uncertain'}:
-            if st.button('Show disease attribution'):
-                try:st.image(assistant.load('disease').gradcam(leaf),caption='Grad-CAM for the dominant disease model. Attribution is not a lesion mask.')
-                except Exception as e:st.error(str(e))
-with tab2:
-    for item in report_history(assistant.config['database']):
-        with st.expander(f"Report {item['id']} · {item['created_at']}"):st.json(item)
-with tab3:
-    phases=json.loads((ROOT/'docs/phases.json').read_text())
-    for phase in phases:
-        with st.expander(f"{phase['id']:02d} · {phase['name']}",expanded=phase['id']==iteration):
-            st.write(phase['goal']);st.write('Models: '+phase['models']);st.write('Data: '+phase['datasets']);st.write('Libraries: '+phase['libraries'])
-            for j,step in enumerate(phase['steps'],1):st.write(f'{j}. {step}')
-            st.info(phase['output']);st.caption('Gate: '+phase['gate'])
+                    example = ROOT / "data/examples/patiala_history.csv"
+                    if not example.exists():
+                        st.error("The example weather history is unavailable.")
+                        st.stop()
+                    history = example
+                report = assistant.assess(
+                    leaf=leaf,
+                    pest=pest,
+                    sensors=sensors,
+                    soil_unit=unit,
+                    weather_history=history,
+                )
+            st.session_state["report"] = report
+            st.session_state["images"] = (leaf, pest)
+        except Exception as e:
+            st.error(str(e))
+    report = st.session_state.get("report")
+    if report and report.get("sample"):
+        count = sum(
+            v["status"] in ("ok", "uncertain") for v in report["modules"].values()
+        )
+        st.info(
+            f"{count}/5 models ran. Uncertain classifications are expected on a plain green image. Historical weather is excluded from current decisions."
+        )
+    elif report:
+        st.caption(
+            "Showing the last assessment. Select Create farm report again after changing inputs."
+        )
+else:
+    st.title("Saved reports")
+    history = saved
+    st.caption(
+        "Reports are private to this browser session. Download them before refreshing or leaving."
+    )
+    if not history:
+        st.info("No saved reports yet. Create an assessment and save it here.")
+    else:
+        report = st.selectbox(
+            "Recent assessments",
+            history,
+            format_func=lambda r: (
+                f"#{r['id']} · {r['created_at'][:10]} · {r.get('title', 'Tomato field report')}"
+            ),
+        )
+        st.caption(
+            "Results reflect the date of assessment. Export with the current design settings."
+        )
+        if title == "Tomato field report":
+            title = report.get("title", title)
+
+if report:
+    key = "sample" if report.get("sample") else report["created_at"]
+    notes = st.text_area(
+        "Field notes (optional)",
+        report.get("notes", ""),
+        key="notes" + key,
+        max_chars=1500,
+        placeholder="Plot name, observations or follow-up date…",
+    )
+    title = title.strip() or "Tomato field report"
+    display = {
+        k: report[k]
+        for k in ("created_at", "crop", "modules", "summary", "sample", "policy", "id")
+        if k in report
+    }
+    display.update(title=title, notes=notes)
+    body = render(display, title, theme, detail, scores, first, notes)
+    page = (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Farm report</title><style>body{max-width:950px;margin:20px auto;padding:0 10px}'
+        + css
+        + "</style><body>"
+        + body
+        + "</body></html>"
+    )
+    a, b, c = st.columns(3)
+    stem = "sample_report" if report.get("sample") else "farm_report"
+    a.download_button(
+        "Download printable report", page, stem + ".html", "text/html", type="primary"
+    )
+    b.download_button(
+        "Download data",
+        json.dumps(display, indent=2),
+        stem + ".json",
+        "application/json",
+    )
+    if view == "New assessment" and c.button("Save to history"):
+        ident = saved[0]["id"] + 1 if saved else 1
+        saved.insert(0, dict(display, id=ident))
+        del saved[20:]
+        st.success(f"Saved report #{ident}.")
+    st.caption(
+        "Open the downloaded HTML in your browser and choose Print → Save as PDF."
+    )
+    st.html("<style>" + css + "</style>" + body)
+    if view == "New assessment":
+        leaf, pest = st.session_state["images"]
+        for k, r in report["modules"].items():
+            if r.get("status") == "error":
+                st.warning(f"{NAMES[k]} · {r['reason']}")
+            if r.get("probabilities"):
+                with st.expander(NAMES[k] + " · top model scores"):
+                    import pandas as pd
+
+                    st.bar_chart(pd.Series(r["probabilities"]).nlargest(5))
+            if r.get("detections") and pest is not None:
+                annotated = pest.copy()
+                draw = ImageDraw.Draw(annotated)
+                for box in r["detections"]:
+                    draw.rectangle(box["xyxy"], outline="red", width=3)
+                    draw.text(tuple(box["xyxy"][:2]), box["label"], fill="red")
+                st.image(annotated, caption="Candidate pest locations")
+                st.dataframe(r["detections"])
+        if (
+            leaf is not None
+            and report["modules"]["disease"]["status"] in {"ok", "uncertain"}
+            and st.button("Show disease attribution")
+        ):
+            try:
+                st.image(
+                    attribution(leaf),
+                    caption="MobileNetV3 attention for its own top class. This is not a lesion boundary.",
+                )
+            except Exception as e:
+                st.error(str(e))

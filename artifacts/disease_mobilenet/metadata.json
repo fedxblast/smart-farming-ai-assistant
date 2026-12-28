@@ -1,0 +1,43 @@
+{
+  "model": "mobilenet_v3_small",
+  "task": "disease",
+  "crop": "tomato",
+  "labels": [
+    "Tomato___Bacterial_spot",
+    "Tomato___Early_blight",
+    "Tomato___Late_blight",
+    "Tomato___Leaf_Mold",
+    "Tomato___Septoria_leaf_spot",
+    "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato___Target_Spot",
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "Tomato___Tomato_mosaic_virus",
+    "Tomato___healthy"
+  ],
+  "image_size": 224,
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "temperature": 1.190888587673807,
+  "threshold": 0.7,
+  "threshold_note": "Provisional screening threshold, not an OOD guarantee.",
+  "training_completed": true,
+  "train_n": 11534,
+  "val_n": 2973,
+  "manifest_sha256": "0f642c6fd53c0b11461dd35b2d7f34f2de4f6111b2bb6d861b4392841deef9fb",
+  "seed": 42,
+  "seconds": 1915.9358148999963,
+  "torch_version": "2.14.1+cu126",
+  "device": "cuda",
+  "epochs_completed": 21,
+  "pretrained_initialization": true
+}

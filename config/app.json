@@ -1,9 +1,6 @@
 {
   "crop": "tomato",
-  "iteration": 9,
   "models": {
-    "disease_baseline": "artifacts/disease_baseline",
-    "disease": "artifacts/disease_efficientnet",
     "disease_ensemble": "artifacts/disease_ensemble.json",
     "nutrient": "artifacts/nutrient",
     "pest": "artifacts/pest",

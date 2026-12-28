@@ -1,0 +1,99 @@
+{
+  "training_completed": true,
+  "task": "weather",
+  "model": "per-target validation-selected weather model",
+  "features": [
+    "temperature_2m_max_lag0",
+    "temperature_2m_max_lag1",
+    "temperature_2m_max_lag2",
+    "temperature_2m_max_lag3",
+    "temperature_2m_max_lag4",
+    "temperature_2m_max_lag5",
+    "temperature_2m_max_lag6",
+    "precipitation_sum_lag0",
+    "precipitation_sum_lag1",
+    "precipitation_sum_lag2",
+    "precipitation_sum_lag3",
+    "precipitation_sum_lag4",
+    "precipitation_sum_lag5",
+    "precipitation_sum_lag6",
+    "wind_speed_10m_max_lag0",
+    "wind_speed_10m_max_lag1",
+    "wind_speed_10m_max_lag2",
+    "wind_speed_10m_max_lag3",
+    "wind_speed_10m_max_lag4",
+    "wind_speed_10m_max_lag5",
+    "wind_speed_10m_max_lag6",
+    "doy_sin",
+    "doy_cos"
+  ],
+  "selected": {
+    "temperature_2m_max": "persistence",
+    "precipitation_sum": "persistence",
+    "wind_speed_10m_max": "random_forest"
+  },
+  "metrics": {
+    "temperature_2m_max": {
+      "validation_rf_mae": 1.3023146107138444,
+      "validation_persistence_mae": 1.2818604651162788,
+      "selected": "persistence"
+    },
+    "precipitation_sum": {
+      "validation_rf_mae": 2.715269861987987,
+      "validation_persistence_mae": 2.2951162790697675,
+      "selected": "persistence"
+    },
+    "wind_speed_10m_max": {
+      "validation_rf_mae": 2.8808795780100067,
+      "validation_persistence_mae": 3.2767441860465114,
+      "selected": "random_forest"
+    }
+  },
+  "source": {
+    "source": "Open-Meteo ERA5 reanalysis",
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=30.3398&longitude=76.3869&start_date=2018-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Cprecipitation_sum%2Cwind_speed_10m_max&timezone=Asia%2FKolkata&models=era5&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm",
+    "requested": {
+      "latitude": 30.3398,
+      "longitude": 76.3869,
+      "start_date": "2018-01-01",
+      "end_date": "2025-12-31",
+      "daily": "temperature_2m_max,precipitation_sum,wind_speed_10m_max",
+      "timezone": "Asia/Kolkata",
+      "models": "era5",
+      "temperature_unit": "celsius",
+      "wind_speed_unit": "kmh",
+      "precipitation_unit": "mm"
+    },
+    "latitude": 30.3398,
+    "longitude": 76.3869,
+    "grid_latitude": 30.25,
+    "grid_longitude": 76.5,
+    "units": {
+      "time": "iso8601",
+      "temperature_2m_max": "\u00b0C",
+      "precipitation_sum": "mm",
+      "wind_speed_10m_max": "km/h"
+    },
+    "attribution": "Weather data by Open-Meteo; underlying ERA5/Copernicus data."
+  },
+  "counts": {
+    "train": 2040,
+    "val": 430,
+    "test": 431
+  },
+  "dates": {
+    "train": [
+      "2018-01-08",
+      "2023-08-09"
+    ],
+    "val": [
+      "2023-08-17",
+      "2024-10-19"
+    ],
+    "test": [
+      "2024-10-27",
+      "2025-12-31"
+    ]
+  },
+  "validation_note": "Retrospective reanalysis; not a measured live forecast skill score."
+}

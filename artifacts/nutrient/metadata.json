@@ -1,0 +1,36 @@
+{
+  "model": "efficientnet_b0",
+  "task": "nutrient",
+  "crop": "tomato",
+  "labels": [
+    "healthy",
+    "magnesium_deficiency_like",
+    "other_stress"
+  ],
+  "image_size": 224,
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "temperature": 1.706003364648115,
+  "threshold": 0.7,
+  "threshold_note": "Provisional screening threshold, not an OOD guarantee.",
+  "training_completed": true,
+  "train_n": 2014,
+  "val_n": 432,
+  "manifest_sha256": "4c9ef3c86784c77904a1204e18df4c00e2349ed59c4ea27bd8787bff2947bf56",
+  "seed": 42,
+  "seconds": 446.6702912999999,
+  "torch_version": "2.14.1+cu126",
+  "device": "cuda",
+  "epochs_completed": 18,
+  "pretrained_initialization": true
+}

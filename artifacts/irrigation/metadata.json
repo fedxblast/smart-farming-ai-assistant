@@ -1,0 +1,43 @@
+{
+  "model": "random_forest",
+  "task": "irrigation",
+  "training_completed": true,
+  "features": [
+    "soil_moisture",
+    "temperature_c",
+    "humidity_pct"
+  ],
+  "soil_unit": "mendeley_fpdwmm7nrb_v1_native_scale_unverified",
+  "threshold": 0.5,
+  "probability_calibrated": false,
+  "split_method": "stratified exact-feature groups; temporal independence not established",
+  "source": "https://data.mendeley.com/datasets/fpdwmm7nrb/1",
+  "target_meaning": "source pump/controller decision; not optimal irrigation",
+  "train_n": 2100,
+  "val_n": 450,
+  "test_n": 450,
+  "candidates": {
+    "random_forest": {
+      "validation_positive_f1": 1.0,
+      "threshold": 0.5
+    },
+    "xgboost": {
+      "validation_positive_f1": 1.0,
+      "threshold": 0.5
+    }
+  },
+  "ranges": {
+    "soil_moisture": [
+      314.5110162,
+      984.82801
+    ],
+    "temperature_c": [
+      18.00213247,
+      38.98375275
+    ],
+    "humidity_pct": [
+      38.0195423,
+      81.26740715
+    ]
+  }
+}

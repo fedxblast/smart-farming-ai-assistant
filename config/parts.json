@@ -1,0 +1,5 @@
+{
+  "artifacts/disease_efficientnet/weights.pt": "9e971aeaedc905e5555b57a7d3a481d4a6eb39f2d7eba5237055a760cecff8f6",
+  "artifacts/nutrient/weights.pt": "86c7abb57a7e3e7bafb53d257b48da34d5b3cf1625482475a4263c761bb9bd83",
+  "artifacts/weather/models.joblib": "161061814e4e8963c4b00e9662310cdfeb2c533aa773ff1e19215542746e5ecd"
+}

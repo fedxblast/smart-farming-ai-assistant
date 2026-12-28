@@ -36,8 +36,25 @@ css = st.session_state.get("design_css", base_css)
 editor = components.declare_component("farm_editor", path=str(ROOT / "editor"))
 saved = st.session_state.setdefault("saved", [])
 st.sidebar.title("Farm reports")
+
+
+def navigate(page):
+    st.session_state["workspace"] = page
+
+
+def show_report(result, leaf=None, pest=None):
+    st.session_state["report"] = result
+    st.session_state["images"] = (leaf, pest)
+    st.session_state["open_report"] = True
+    st.rerun()
+
+
+if st.session_state.pop("open_report", False):
+    navigate("Report")
 view = st.sidebar.radio(
-    "Workspace", ["Report studio", "New assessment", "Saved reports", "CSS editor"]
+    "Workspace",
+    ["Report studio", "New assessment", "Report", "Saved reports", "CSS editor"],
+    key="workspace",
 )
 st.sidebar.divider()
 st.sidebar.subheader("Report design")
@@ -69,8 +86,8 @@ if view == "CSS editor":
     st.caption(
         "Edit the report on the left. Apply your layout to previews and printable reports for this session."
     )
-    demo = sample(assistant.config["policy"])
-    html = render(demo, title, theme, detail, scores, first)
+    demo = st.session_state.get("report") or sample(assistant.config["policy"])
+    html = render(demo, title, theme, detail, scores, first, demo.get("notes", ""))
     result = editor(base=base_css, current=css, report=html, key="report_design")
     if isinstance(result, str) and "<" not in result and len(result) <= 100000:
         st.session_state["design_css"] = result
@@ -111,8 +128,7 @@ elif view == "New assessment":
                 weather_history=ROOT / "data/examples/patiala_history.csv",
             )
         test["sample"] = True
-        st.session_state["report"] = test
-        st.session_state["images"] = (None, None)
+        show_report(test)
     st.caption(
         "The test uses a plain green image, simulated sensor values and historical Patiala weather. Use your own inputs below for an assessment."
     )
@@ -176,7 +192,6 @@ elif view == "New assessment":
             disabled=weather_file is not None,
         )
     if st.button("Create farm report", type="primary"):
-        st.session_state.pop("report", None)
         if (
             leaf is None
             and pest is None
@@ -213,21 +228,32 @@ elif view == "New assessment":
                     soil_unit=unit,
                     weather_history=history,
                 )
-            st.session_state["report"] = report
-            st.session_state["images"] = (leaf, pest)
+            show_report(report, leaf, pest)
         except Exception as e:
             st.error(str(e))
+    if st.session_state.get("report"):
+        st.button("View latest report", on_click=navigate, args=("Report",))
+elif view == "Report":
+    st.title("Assessment report")
     report = st.session_state.get("report")
-    if report and report.get("sample"):
+    if not report:
+        st.info("Your report will open here after you run an assessment.")
+        st.button(
+            "Start an assessment",
+            type="primary",
+            on_click=navigate,
+            args=("New assessment",),
+        )
+        st.stop()
+    st.caption(
+        "Latest assessment in this session. Save a copy to history before replacing it with a new assessment."
+    )
+    if report.get("sample"):
         count = sum(
             v["status"] in ("ok", "uncertain") for v in report["modules"].values()
         )
         st.info(
             f"{count}/5 models ran. Uncertain classifications are expected on a plain green image. Historical weather is excluded from current decisions."
-        )
-    elif report:
-        st.caption(
-            "Showing the last assessment. Select Create farm report again after changing inputs."
         )
 else:
     st.title("Saved reports")
@@ -252,7 +278,11 @@ else:
             title = report.get("title", title)
 
 if report:
-    key = "sample" if report.get("sample") else report["created_at"]
+    key = (
+        "studio"
+        if view == "Report studio"
+        else view + str(report.get("id", "")) + report["created_at"]
+    )
     notes = st.text_area(
         "Field notes (optional)",
         report.get("notes", ""),
@@ -260,6 +290,8 @@ if report:
         max_chars=1500,
         placeholder="Plot name, observations or follow-up date…",
     )
+    if view == "Report":
+        report["notes"] = notes
     title = title.strip() or "Tomato field report"
     display = {
         k: report[k]
@@ -286,7 +318,7 @@ if report:
         stem + ".json",
         "application/json",
     )
-    if view == "New assessment" and c.button("Save to history"):
+    if view == "Report" and c.button("Save to history"):
         ident = saved[0]["id"] + 1 if saved else 1
         saved.insert(0, dict(display, id=ident))
         del saved[20:]
@@ -298,7 +330,10 @@ if report:
         st.html("<style>" + css + "</style>" + body)
     else:
         components.html(page, height=980, scrolling=True)
-    if view == "New assessment":
+    if view == "Report":
+        a, b = st.columns(2)
+        a.button("New assessment", on_click=navigate, args=("New assessment",))
+        b.button("Edit report CSS", on_click=navigate, args=("CSS editor",))
         leaf, pest = st.session_state["images"]
         for k, r in report["modules"].items():
             if r.get("status") == "error":

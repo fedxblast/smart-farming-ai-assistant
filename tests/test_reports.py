@@ -52,3 +52,27 @@ class Reports(unittest.TestCase):
         for page in ["New assessment", "Saved reports"]:
             app.sidebar.radio[0].set_value(page).run()
             self.assertFalse(app.exception)
+
+    def test_report_page(self):
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+
+        a = AppTest.from_file("app.py", default_timeout=20).run()
+        a.sidebar.radio[0].set_value("Report").run()
+        a.button[0].click().run()
+        self.assertEqual(a.sidebar.radio[0].value, "New assessment")
+        with patch.object(
+            FarmAssistant, "assess", return_value=sample(self.policy)
+        ) as assess:
+            a.button[0].click().run()
+            self.assertFalse(a.exception)
+            self.assertEqual(a.sidebar.radio[0].value, "Report")
+            self.assertEqual(len(a.get("download_button")), 2)
+            a.text_area[0].set_value("Plot A").run()
+            next(b for b in a.button if b.label == "Save to history").click().run()
+            self.assertEqual(a.session_state["saved"][0]["notes"], "Plot A")
+            a.sidebar.radio[0].set_value("New assessment").run()
+            next(b for b in a.button if b.label == "Create farm report").click().run()
+            a.sidebar.radio[0].set_value("Report").run()
+            self.assertEqual(a.text_area[0].value, "Plot A")
+            self.assertEqual(assess.call_count, 1)

@@ -11,7 +11,8 @@ MODULES = ("disease", "nutrient", "pest", "irrigation", "weather")
 
 
 def fuse(results, policy):
-    actions = []
+    from .advice import advice
+
     evidence = []
     flags = []
     severity = 0
@@ -28,21 +29,12 @@ def fuse(results, policy):
     if d_abnormal:
         severity = max(severity, 1)
         evidence.append("Disease model flagged " + d["label"])
-        actions.append(
-            "Inspect this plant and nearby leaves; confirm the suspected condition with a crop-health expert."
-        )
     if n_abnormal:
         severity = max(severity, 1)
         evidence.append("Magnesium-deficiency-like symptoms detected.")
-        actions.append(
-            "Check soil and leaf nutrient status before choosing a nutrient treatment."
-        )
     elif n.get("status") == "ok" and n.get("label") == "other_stress":
         severity = max(severity, 1)
         evidence.append("Nutrient screener found other-stress-like symptoms.")
-        actions.append(
-            "Investigate disease, pest and environmental causes of the leaf symptoms."
-        )
     if d_abnormal and n_abnormal:
         flags.append(
             "Overlapping disease and deficiency symptoms; the models do not establish co-occurrence."
@@ -51,9 +43,6 @@ def fuse(results, policy):
         severity = max(severity, 1)
         evidence.append(
             f"Pest detector returned {len(p['detections'])} candidate boxes."
-        )
-        actions.append(
-            "Inspect the detected insects and confirm their identity and crop relevance."
         )
     weather_values = {}
     if w.get("status") == "ok":
@@ -83,41 +72,19 @@ def fuse(results, policy):
             + w.get("target_date", "the predicted date")
             + "; thresholds require local validation."
         )
-    if i.get("status") == "uncertain":
-        actions.append(
-            "Check sensor units and ranges before interpreting irrigation readings."
-        )
-    if i.get("status") == "ok":
-        if i.get("pump_on"):
-            actions.append(
-                "The sensor model favors pump ON under its source controller policy; verify root-zone moisture and local irrigation needs."
-            )
-            if (
-                weather_values.get("precipitation_sum", 0)
-                >= policy["rain_irrigation_review_mm"]
-            ):
-                flags.append(
-                    "Pump-on signal overlaps predicted rain; review irrigation timing before acting."
-                )
-        else:
-            actions.append(
-                "The sensor model favors pump OFF under its source controller policy; continue moisture monitoring."
-            )
-    missing = [k for k, v in results.items() if v.get("status") != "ok"]
-    if any(
-        results.get(k, {}).get("status") == "uncertain" for k in ("disease", "nutrient")
+    if (
+        i.get("status") == "ok"
+        and i.get("pump_on")
+        and weather_values.get("precipitation_sum", 0)
+        >= policy["rain_irrigation_review_mm"]
     ):
-        actions.append(
-            "Retake uncertain photographs in even light or obtain an expert assessment."
+        flags.append(
+            "Pump-on signal overlaps predicted rain. Review irrigation timing before acting."
         )
+    missing = [k for k, v in results.items() if v.get("status") != "ok"]
     if missing:
         flags.append("Incomplete evidence: " + ", ".join(missing))
-    if severity == 2:
-        actions.append("Check the local forecast before scheduling field work.")
-    if not actions and available < 5:
-        actions.append(
-            "Provide the missing inputs and trained models before interpreting this as a farm assessment."
-        )
+    actions, insight = advice(results, weather_values, policy)
     # LOW is allowed only when all five modules have supplied evidence.
     risk = (
         "high"
@@ -134,7 +101,8 @@ def fuse(results, policy):
         "coverage": {"assessed": available, "total": 5},
         "evidence": evidence,
         "flags": flags,
-        "actions": list(dict.fromkeys(actions)),
+        "actions": actions,
+        "insight": insight,
         "policy_version": policy["version"],
     }
 

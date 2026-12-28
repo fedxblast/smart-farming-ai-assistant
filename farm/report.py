@@ -5,6 +5,7 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from .engine import fuse
+from .advice import profile, MG
 
 IST = ZoneInfo("Asia/Kolkata")
 NAMES = dict(
@@ -81,11 +82,8 @@ def explain(k, r, stale):
             "Check model files and dependencies. This result cannot establish healthy conditions.",
         )
     if k == "disease":
-        return clean(r["label"]), (
-            "The photo resembles healthy training examples. Symptoms outside the image may be missed."
-            if "healthy" in r["label"].lower()
-            else "The model matched a visual pattern in the leaf photo. Compare nearby leaves and confirm the cause before choosing a treatment."
-        )
+        name, reason, _, _ = profile(r["label"])
+        return name, reason
     if k == "nutrient":
         return clean(r["label"]), {
             "healthy": "No target stress pattern stood out. A photograph cannot measure nutrient levels.",
@@ -150,19 +148,21 @@ def render(
         "medium": "Medium priority",
         "high": "High priority",
     }[risk]
-    top = f"<header><small>{badge} &nbsp; / &nbsp; {when}</small><h1>{escape(title)}</h1><b>{status} &nbsp; · &nbsp; {n}/5 checks usable</b><p>{why}</p></header>"
+    if s.get("insight"):
+        why = (why + " " if risk in ("high", "unknown") else "") + s["insight"]
+    top = f"<header><small>{badge} &nbsp; / &nbsp; {when}</small><h1>{escape(title)}</h1><b>{status} &nbsp; · &nbsp; {n}/5 checks usable</b><p>{escape(why)}</p></header>"
     alerts = []
     if any("overlaps predicted rain" in f for f in s["flags"]):
         rain = m["weather"]["values"]["precipitation_sum"]
         limit = report.get("policy", {}).get("rain_irrigation_review_mm")
         alerts.append(
-            f"Review watering first. The sensor model suggests switching the pump on, but {rain:g} mm of rain is forecast."
+            f"Review watering before starting the pump. The sensor model suggests switching the pump on, but {rain:g} mm of rain is forecast."
             + (f" This reaches the {limit:g} mm review threshold." if limit else "")
             + " Check moisture and rain timing before switching on."
         )
     if any("co-occurrence" in f for f in s["flags"]):
         alerts.append(
-            "One photo raised two concerns. Disease and nutrient stress can look alike. These predictions do not confirm two separate problems."
+            "One photo raised two concerns. Leaf damage and nutrient stress can look alike. These predictions do not confirm two separate problems."
         )
     if stale:
         alerts.append(
@@ -217,6 +217,26 @@ def render(
         if notes.strip()
         else ""
     )
+    refs = []
+    d = m["disease"]
+    if d["status"] == "ok":
+        label, _, _, url = profile(d["label"])
+        if url:
+            refs.append((label, url))
+    if (
+        m["nutrient"]["status"] == "ok"
+        and m["nutrient"]["label"] == "magnesium_deficiency_like"
+    ):
+        refs.append(("Magnesium symptoms", MG))
+    if refs:
+        end += (
+            "<p>Field guides · "
+            + " · ".join(
+                f'<a href="{url}" target="_blank" rel="noopener noreferrer">{escape(label)}</a>'
+                for label, url in refs
+            )
+            + "</p>"
+        )
     end += "<footer>Screening priority indicates what to review first. Model scores cannot confirm a diagnosis or predict crop loss. Weather thresholds are provisional and require local validation.</footer>"
     return (
         f'<article class="farm" style="--ink:{PALETTE[theme]}">'

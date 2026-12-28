@@ -76,3 +76,42 @@ class Reports(unittest.TestCase):
             a.sidebar.radio[0].set_value("Report").run()
             self.assertEqual(a.text_area[0].value, "Plot A")
             self.assertEqual(assess.call_count, 1)
+
+    def test_every_class(self):
+        from farm.common import ROOT, read_json
+        from farm.advice import GUIDE
+
+        labels = read_json(ROOT / "artifacts/disease_ensemble.json")["labels"]
+        self.assertEqual(set(GUIDE), {x.removeprefix("Tomato___") for x in labels})
+        actions = set()
+        for label in labels:
+            r = sample(self.policy)
+            m = r["modules"]
+            m["disease"]["label"] = label
+            m["nutrient"]["label"] = "healthy"
+            m["pest"]["detections"] = []
+            s = r["summary"] = fuse(m, self.policy)
+            actions.add(s["actions"][0])
+            self.assertIn(s["insight"], render(r))
+            self.assertIn(s["actions"][0], render(r))
+        self.assertEqual(len(actions), 10)
+
+    def test_conditional_advice(self):
+        m = sample(self.policy)["modules"]
+
+        def plan():
+            return " ".join(fuse(m, self.policy)["actions"])
+
+        self.assertIn("concentric rings", plan())
+        self.assertIn("after the rain", plan())
+        m["weather"]["target_date"] = "2000-01-01"
+        self.assertNotIn("after the rain", plan())
+        m["disease"]["status"] = "uncertain"
+        self.assertNotIn("concentric rings", plan())
+        self.assertIn("inconclusive", plan())
+        m["disease"].update(status="ok", label="Tomato___healthy")
+        self.assertIn("another check", plan())
+        self.assertIn("magnesium", plan())
+        m["nutrient"]["label"] = "other_stress"
+        self.assertIn("general stress", plan())
+        self.assertNotIn("magnesium", plan())

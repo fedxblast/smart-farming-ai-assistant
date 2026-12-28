@@ -14,6 +14,8 @@ from PIL import Image, ImageDraw, ImageOps
 
 from farm.common import ROOT, ensure_models
 from farm.engine import FarmAssistant
+from farm.advice import GUIDE
+from farm.engine import fuse
 from farm.report import NAMES, PALETTE, render, sample
 
 st.set_page_config(page_title="Tomato · Farm reports", page_icon="🌱", layout="wide")
@@ -103,6 +105,24 @@ elif view == "Report studio":
     pump = c.toggle("Pump signal on", True)
     leaf_present = d.toggle("Leaf photo supplied", True)
     report = sample(assistant.config["policy"], rain, heat, pump, leaf_present)
+    if leaf_present:
+        left, right = st.columns(2)
+        choice = left.selectbox(
+            "Simulated leaf classification",
+            list(GUIDE),
+            index=1,
+            format_func=lambda k: GUIDE[k][0],
+        )
+        nutrient = right.selectbox(
+            "Simulated nutrient classification",
+            ["magnesium_deficiency_like", "other_stress", "healthy"],
+            format_func=lambda k: k.replace("_", " ").capitalize(),
+        )
+        report["modules"]["disease"]["label"] = "Tomato___" + choice
+        report["modules"]["nutrient"]["label"] = nutrient
+    if not st.checkbox("Simulate pest detections", True):
+        report["modules"]["pest"]["detections"] = []
+    report["summary"] = fuse(report["modules"], assistant.config["policy"])
 elif view == "New assessment":
     st.title("New assessment")
     st.caption(
